@@ -30,6 +30,7 @@ Plain PHP + MySQL + static HTML/jQuery. No build step, no framework. Tests in te
 ## Running locally
 
 ```bash
+mysql -u root ncf < db/schema.sql   # first time only (see README for DB setup)
 php db/seed.php --yes && php -S 127.0.0.1:8000 router.php
 bash tests/api-smoke.sh && node tests/e2e.js
 ```

@@ -11,6 +11,16 @@ const out = process.argv[2] || path.join(__dirname, 'screenshots');
 const LOGO = path.join(__dirname, '..', 'img', 'logo.png');
 require('fs').mkdirSync(out, { recursive: true });
 let failures = 0;
+// Dates relative to the week the seed data was made for (Australia/Sydney,
+// the app's TIMEZONE), so the test keeps passing as the calendar moves on.
+function ymd(d) { return d.toISOString().slice(0, 10); }
+function plusDays(s, n) { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); }
+const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
+const THIS_FRIDAY = plusDays(TODAY, 4 - ((new Date(TODAY + 'T00:00:00Z').getUTCDay() + 6) % 7));
+const NEW_FRIDAY = plusDays(THIS_FRIDAY, 14);
+const NEW_SUNDAY = plusDays(THIS_FRIDAY, 16);
+const NEW_LABEL = new Date(NEW_FRIDAY + 'T00:00:00Z').toLocaleDateString('en-AU', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 function check(cond, msg) { console.log((cond ? 'PASS ' : 'FAIL ') + msg); if (!cond) failures++; }
 
 async function login(page, user) {
@@ -124,14 +134,14 @@ async function login(page, user) {
   await first.fill('Samuel Lee');
   await p.click('#submitBtn'); await p.waitForTimeout(1000);
   check(p.lastDialog === 'Schedule saved.', 'schedule saved: ' + p.lastDialog);
-  await p.fill('#addMatchForm [name=date]', '2026-11-27'); await p.fill('#addMatchForm [name=time]', '19:00');
+  await p.fill('#addMatchForm [name=date]', NEW_FRIDAY); await p.fill('#addMatchForm [name=time]', '19:00');
   await p.fill('#addMatchForm [name=ageGroup]', 'U16 Girls'); await p.click('#addMatchForm [type=submit]');
   await p.waitForTimeout(1000);
-  check((await p.locator('#weekNum option').allTextContents()).some(t => t.includes('27 Nov')), 'added match creates new week');
-  await p.setInputFiles('#importForm [name=csv]', { name: 'm.csv', mimeType: 'text/csv', buffer: Buffer.from('date,time,venue,court,agegroup\n2026-11-29,09:00,rad,1,U8 Open\n2026-11-29,10:00,rad,1,U9 Open\n') });
+  check((await p.locator('#weekNum option').allTextContents()).some(t => t.includes(NEW_LABEL)), 'added match creates new week');
+  await p.setInputFiles('#importForm [name=csv]', { name: 'm.csv', mimeType: 'text/csv', buffer: Buffer.from(`date,time,venue,court,agegroup\n${NEW_SUNDAY},09:00,rad,1,U8 Open\n${NEW_SUNDAY},10:00,rad,1,U9 Open\n`) });
   await p.click('#importForm [type=submit]'); await p.waitForTimeout(1000);
   check(p.lastDialog === 'Imported 2 matches.', 'CSV import: ' + p.lastDialog);
-  await p.selectOption('#weekNum', '2026-11-13'); await p.waitForTimeout(800);
+  await p.selectOption('#weekNum', THIS_FRIDAY); await p.waitForTimeout(800);
   await p.screenshot({ path: out + '/admin-schedule.png', fullPage: true });
   await p.click('#notifyBtn'); await p.waitForTimeout(1000);
   check(/Emailed \d+ referees/.test(p.lastDialog), 'notify referees: ' + p.lastDialog);
